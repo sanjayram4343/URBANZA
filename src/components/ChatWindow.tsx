@@ -24,10 +24,10 @@ export function ChatWindow({ messages, isTyping }: ChatWindowProps) {
       {messages.length === 0 ? (
         <div className="h-full flex items-center justify-center">
           <div className="text-center max-w-md">
-            <div className="w-16 h-16 bg-gradient-to-br from-blue-600 to-blue-700 rounded-2xl mx-auto mb-6 flex items-center justify-center">
+            <div className="w-16 h-16 bg-gradient-to-br from-orange-500 to-orange-600 rounded-2xl mx-auto mb-6 flex items-center justify-center">
               <span className="text-2xl text-white">🏛️</span>
             </div>
-            <h2 className="text-2xl font-bold text-gray-900 mb-3">Welcome to CivicBot</h2>
+            <h2 className="text-2xl font-bold text-gray-900 mb-3">Welcome to Urbanza</h2>
             <p className="text-gray-600 mb-6">
               Your AI assistant for civic awareness. Ask me about your rights, legal procedures, 
               emergency protocols, or any civic issue you need help with.
@@ -61,13 +61,13 @@ export function ChatWindow({ messages, isTyping }: ChatWindowProps) {
           {isTyping && (
             <div className="flex justify-start mb-6">
               <div className="flex items-center space-x-3">
-                <div className="w-8 h-8 bg-gradient-to-br from-blue-600 to-blue-700 rounded-full flex items-center justify-center">
+                <div className="w-8 h-8 bg-gradient-to-br from-orange-500 to-orange-600 rounded-full flex items-center justify-center">
                   <span className="text-xs text-white">🤖</span>
                 </div>
                 <div className="bg-white border border-gray-200 rounded-2xl px-4 py-3 shadow-sm">
                   <div className="flex items-center space-x-1">
-                    <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
-                    <span className="text-sm text-gray-500">CivicBot is typing...</span>
+                    <Loader2 className="w-4 h-4 animate-spin text-orange-600" />
+                    <span className="text-sm text-gray-500">Urbanza is typing...</span>
                   </div>
                 </div>
               </div>

@@ -1,7 +1,7 @@
 // Rate-limited version of your Gemini service, directly calling OpenRouter API
 const OPENROUTER_API_KEY = import.meta.env.VITE_OPENROUTER_API_KEY;
-const OPENROUTER_SITE_URL = import.meta.env.VITE_OPENROUTER_SITE_URL || "https://civicbot.example.com";
-const OPENROUTER_SITE_NAME = import.meta.env.VITE_OPENROUTER_SITE_NAME || "CivicBot";
+const OPENROUTER_SITE_URL = import.meta.env.VITE_OPENROUTER_SITE_URL || "https://urbanza.example.com";
+const OPENROUTER_SITE_NAME = import.meta.env.VITE_OPENROUTER_SITE_NAME || "Urbanza";
 
 if (!OPENROUTER_API_KEY) {
   console.error('VITE_OPENROUTER_API_KEY is not set in the .env file.');
@@ -134,7 +134,7 @@ export async function getGeminiResponse(userMessage: string): Promise<string> {
   }
 
   try {
-    const fullPrompt = `You are CivicBot, an AI legal assistant specializing in Indian law and civic procedures. Provide concise and accurate information. User query: ${userMessage}`;
+    const fullPrompt = `You are Urbanza, an AI legal assistant specializing in Indian law and civic procedures. Provide concise and accurate information. User query: ${userMessage}`;
     
     const messages = [
       {

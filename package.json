@@ -1,5 +1,5 @@
 {
-  "name": "vite-react-typescript-starter",
+  "name": "urbanza",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -14,6 +14,7 @@
     "cors": "^2.8.5",
     "dotenv": "^17.2.0",
     "express": "^5.1.0",
+    "leaflet": "^1.9.4",
     "lucide-react": "^0.344.0",
     "node-fetch": "^3.3.2",
     "openai": "^4.24.1",
@@ -38,17 +39,17 @@
     "typescript-eslint": "^8.3.0",
     "vite": "^5.4.2"
   },
-  "description": "CivicBot is an AI-powered chatbot designed to assist users with law-related issues. Whether you need help understanding legal procedures, filing a report, or accessing emergency resources, CivicBot is your go-to assistant — fast, intuitive, and reliable.",
+  "description": "Urbanza is an AI-powered chatbot designed to assist users with law-related issues. Whether you need help understanding legal procedures, filing a report, or accessing emergency resources, Urbanza is your go-to assistant — fast, intuitive, and reliable.",
   "main": "eslint.config.js",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/arushihsura/CivicBot.git"
+    "url": "git+https://github.com/arushihsura/Urbanza.git"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "bugs": {
-    "url": "https://github.com/arushihsura/CivicBot/issues"
+    "url": "https://github.com/arushihsura/Urbanza/issues"
   },
-  "homepage": "https://github.com/arushihsura/CivicBot#readme"
+  "homepage": "https://github.com/arushihsura/Urbanza#readme"
 }

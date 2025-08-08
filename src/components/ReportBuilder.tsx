@@ -16,6 +16,7 @@ export function ReportBuilder({ isOpen, onClose, onSubmit }: ReportBuilderProps)
     urgency: 'medium',
     attachments: []
   });
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -33,17 +34,50 @@ export function ReportBuilder({ isOpen, onClose, onSubmit }: ReportBuilderProps)
     'Other'
   ];
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    onSubmit(reportData);
-    setReportData({ 
-      type: '', 
-      location: '', 
-      description: '', 
-      urgency: 'medium',
-      attachments: []
-    });
-    onClose();
+
+    console.log('ReportBuilder: Form submitted with data:', reportData);
+
+    // Validate required fields
+    if (!reportData.type.trim()) {
+      alert('Please select the type of issue');
+      return;
+    }
+
+    if (!reportData.location.trim()) {
+      alert('Please enter the location of the issue');
+      return;
+    }
+
+    if (!reportData.description.trim()) {
+      alert('Please provide a description of the issue');
+      return;
+    }
+
+    try {
+      setIsSubmitting(true);
+      console.log('ReportBuilder: Validation passed, calling onSubmit');
+
+      await onSubmit(reportData);
+
+      // Reset form
+      setReportData({
+        type: '',
+        location: '',
+        description: '',
+        urgency: 'medium',
+        attachments: []
+      });
+
+      console.log('ReportBuilder: Form reset, closing modal');
+      onClose();
+
+    } catch (error) {
+      console.error('ReportBuilder: Error submitting report:', error);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleDrag = (e: React.DragEvent) => {
@@ -284,10 +318,15 @@ export function ReportBuilder({ isOpen, onClose, onSubmit }: ReportBuilderProps)
             </button>
             <button
               type="submit"
-              className="px-6 py-2 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-lg hover:from-blue-700 hover:to-blue-800 transition-all flex items-center space-x-2"
+              disabled={!reportData.type || !reportData.location || !reportData.description || isSubmitting}
+              className={`px-6 py-2 rounded-lg transition-all flex items-center space-x-2 ${
+                !reportData.type || !reportData.location || !reportData.description || isSubmitting
+                  ? 'bg-gray-400 text-gray-200 cursor-not-allowed'
+                  : 'bg-gradient-to-r from-blue-600 to-blue-700 text-white hover:from-blue-700 hover:to-blue-800'
+              }`}
             >
               <Send className="w-4 h-4" />
-              <span>Submit Report</span>
+              <span>{isSubmitting ? 'Submitting...' : 'Submit Report'}</span>
             </button>
           </div>
         </form>

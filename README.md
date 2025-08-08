@@ -1,6 +1,6 @@
-# 🤖 CivicBot – Your AI Legal Assistant
+# 🏛️ Urbanza – Government of India Civic Portal
 
-CivicBot is an AI-powered chatbot designed to assist users with law-related issues. Whether you need help understanding legal procedures, filing a report, or accessing emergency resources, CivicBot is your go-to assistant — fast, intuitive, and reliable.
+Urbanza is an AI-powered civic assistance platform designed to connect citizens directly with government departments. Citizens can file complaints, track issues, and chat directly with department administrators for faster resolution of civic problems.
 
 ---
 

@@ -1,7 +1,7 @@
 import { Message } from '../types';
 
 const civicResponses: Record<string, string> = {
-  'hello': 'Hello! I\'m CivicBot, your AI assistant for civic awareness. I can help you understand your rights, duties, legal procedures, and civic processes. What would you like to know today?',
+  'hello': 'Hello! I\'m Urbanza, your AI assistant for civic awareness. I can help you understand your rights, duties, legal procedures, and civic processes. What would you like to know today?',
   'rights': 'Your fundamental rights include Right to Equality, Right to Freedom, Right against Exploitation, Right to Freedom of Religion, Cultural and Educational Rights, and Right to Constitutional Remedies. Which specific right would you like to know more about?',
   'fir': 'To file an FIR (First Information Report): 1) Go to the nearest police station, 2) Provide details of the incident in writing, 3) Ensure the FIR is registered and you get a copy, 4) Note the FIR number for future reference. You can also file online in many states.',
   'rti': 'To file an RTI (Right to Information): 1) Write an application to the Public Information Officer, 2) Pay the required fee (₹10 for most states), 3) Specify the information you need, 4) Provide your contact details. You should receive a response within 30 days.',
