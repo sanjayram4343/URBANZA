@@ -34,6 +34,8 @@ export function CitizenChat({ citizenData, onBack }: CitizenChatProps) {
   const [selectedChat, setSelectedChat] = useState<string | null>(null);
   const [message, setMessage] = useState('');
   const [showScrollButton, setShowScrollButton] = useState(false);
+  const hasInitiallySelectedRef = useRef(false);
+  const userHasManuallySelectedRef = useRef(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
 
@@ -41,6 +43,14 @@ export function CitizenChat({ citizenData, onBack }: CitizenChatProps) {
   useEffect(() => {
     console.log('CitizenChat mounted for:', citizenData);
   }, []);
+
+  // Custom function to handle manual chat selection
+  const handleManualChatSelection = (chatId: string) => {
+    console.log('🖱️ USER MANUALLY SELECTED CHAT:', chatId);
+    setSelectedChat(chatId);
+    userHasManuallySelectedRef.current = true;
+    hasInitiallySelectedRef.current = true;
+  };
 
   useEffect(() => {
     // Load chat sessions for this citizen
@@ -172,13 +182,48 @@ export function CitizenChat({ citizenData, onBack }: CitizenChatProps) {
       console.log('Final sessions to display:', sessions.length);
       setChatSessions(sessions);
 
-      // Auto-select the most recent chat if none selected or if selected chat doesn't exist
+      // Auto-select logic with detailed debugging
+      console.log('=== SELECTION LOGIC DEBUG ===');
+      console.log('Sessions count:', sessions.length);
+      console.log('Current selectedChat:', selectedChat);
+      console.log('hasInitiallySelected:', hasInitiallySelectedRef.current);
+      console.log('userHasManuallySelected:', userHasManuallySelectedRef.current);
+
       if (sessions.length > 0) {
-        if (!selectedChat || !sessions.find(s => s.id === selectedChat)) {
-          setSelectedChat(sessions[0].id);
-          console.log('Auto-selected chat:', sessions[0].id);
+        const currentlySelectedExists = selectedChat &&
+          sessions.find(s => s.id === selectedChat);
+
+        console.log('Currently selected exists:', currentlySelectedExists);
+        console.log('Available session IDs:', sessions.map(s => s.id));
+
+        // NEVER auto-select if user has manually selected a chat and it still exists
+        if (userHasManuallySelectedRef.current && currentlySelectedExists) {
+          console.log('🚫 SKIPPING AUTO-SELECTION - User has manually selected and chat exists');
+          return; // Exit early, don't change selection
         }
+
+        if (!selectedChat && !hasInitiallySelectedRef.current) {
+          // No chat selected and haven't done initial selection, select the first one
+          console.log('🔄 SELECTING FIRST CHAT (initial selection)');
+          setSelectedChat(sessions[0].id);
+          hasInitiallySelectedRef.current = true;
+        } else if (selectedChat && !currentlySelectedExists) {
+          // Currently selected chat no longer exists, select first available
+          console.log('🔄 SELECTING FIRST CHAT (selected chat no longer exists)');
+          setSelectedChat(sessions[0].id);
+          userHasManuallySelectedRef.current = false; // Reset manual selection flag
+        } else {
+          // Keep current selection - DO NOT CHANGE
+          console.log('✅ KEEPING CURRENT SELECTION:', selectedChat);
+        }
+      } else if (selectedChat) {
+        // No chat sessions available, clear selection
+        console.log('🔄 CLEARING SELECTION (no sessions available)');
+        setSelectedChat(null);
+        hasInitiallySelectedRef.current = false;
+        userHasManuallySelectedRef.current = false;
       }
+      console.log('=== END SELECTION LOGIC ===');
     } catch (error) {
       console.error('Error loading chat sessions:', error);
       setChatSessions([]);
@@ -395,7 +440,7 @@ export function CitizenChat({ citizenData, onBack }: CitizenChatProps) {
               {chatSessions.map((session) => (
                 <button
                   key={session.id}
-                  onClick={() => setSelectedChat(session.id)}
+                  onClick={() => handleManualChatSelection(session.id)}
                   className={`w-full p-3 rounded-xl text-left transition-all ${
                     selectedChat === session.id
                       ? 'bg-blue-100 border-2 border-blue-300 shadow-sm'

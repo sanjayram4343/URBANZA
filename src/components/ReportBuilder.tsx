@@ -1,11 +1,23 @@
 import React, { useState, useRef } from 'react';
 import { ReportData } from '../types';
-import { AlertTriangle, Upload, Send, X, FileText, Image } from 'lucide-react';
+import { AlertTriangle, Upload, Send, X, FileText, Image, MapPin, Satellite } from 'lucide-react';
+import { GoogleMapsStyleMap } from './GoogleMapsStyleMap';
 
 interface ReportBuilderProps {
   isOpen: boolean;
   onClose: () => void;
   onSubmit: (report: ReportData) => void;
+}
+
+interface MapLocation {
+  lat: number;
+  lng: number;
+  address: string;
+  area: string;
+  ward: number;
+  zone: string;
+  pincode: string;
+  landmarks: string[];
 }
 
 export function ReportBuilder({ isOpen, onClose, onSubmit }: ReportBuilderProps) {
@@ -18,6 +30,8 @@ export function ReportBuilder({ isOpen, onClose, onSubmit }: ReportBuilderProps)
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [dragActive, setDragActive] = useState(false);
+  const [showGoogleMap, setShowGoogleMap] = useState(false);
+  const [selectedMapLocation, setSelectedMapLocation] = useState<MapLocation | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const reportTypes = [
@@ -33,6 +47,16 @@ export function ReportBuilder({ isOpen, onClose, onSubmit }: ReportBuilderProps)
     'Air Pollution',
     'Other'
   ];
+
+  // Handle advanced map location selection
+  const handleMapLocationSelect = (location: MapLocation) => {
+    setSelectedMapLocation(location);
+    setReportData(prev => ({
+      ...prev,
+      location: location.address
+    }));
+    console.log('Selected map location:', location);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -187,16 +211,66 @@ export function ReportBuilder({ isOpen, onClose, onSubmit }: ReportBuilderProps)
             {/* Location */}
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Location *
+                Location in Coimbatore *
               </label>
-              <input
-                type="text"
-                value={reportData.location}
-                onChange={(e) => setReportData({ ...reportData, location: e.target.value })}
-                placeholder="Enter specific location (street, landmark, area)"
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                required
-              />
+              <div className="space-y-3">
+                <div className="flex space-x-2">
+                  <input
+                    type="text"
+                    value={reportData.location}
+                    onChange={(e) => setReportData({ ...reportData, location: e.target.value })}
+                    placeholder="Enter specific location or use map to select area"
+                    className="flex-1 border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowGoogleMap(true)}
+                    className="px-4 py-2 bg-gradient-to-r from-blue-500 to-green-500 text-white rounded-lg hover:from-blue-600 hover:to-green-600 transition-all flex items-center space-x-2 shadow-lg"
+                  >
+                    <MapPin className="w-4 h-4" />
+                    <span>📍 Select Ward</span>
+                  </button>
+                </div>
+
+                {selectedMapLocation && (
+                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+                    <div className="flex items-start space-x-3">
+                      <MapPin className="w-5 h-5 text-blue-500 mt-0.5" />
+                      <div className="flex-1">
+                        <h4 className="font-medium text-blue-900">📍 Pinned Location</h4>
+                        <p className="text-sm text-blue-700 mb-2">{selectedMapLocation.address}</p>
+                        <div className="grid grid-cols-2 gap-2 text-xs">
+                          <div>
+                            <span className="font-medium text-blue-800">Area:</span>
+                            <span className="text-blue-600 ml-1">{selectedMapLocation.area}</span>
+                          </div>
+                          <div>
+                            <span className="font-medium text-blue-800">Ward:</span>
+                            <span className="text-blue-600 ml-1">{selectedMapLocation.ward}</span>
+                          </div>
+                          <div>
+                            <span className="font-medium text-blue-800">Zone:</span>
+                            <span className="text-blue-600 ml-1">{selectedMapLocation.zone}</span>
+                          </div>
+                          <div>
+                            <span className="font-medium text-blue-800">Pincode:</span>
+                            <span className="text-blue-600 ml-1">{selectedMapLocation.pincode}</span>
+                          </div>
+                        </div>
+                        {selectedMapLocation.landmarks.length > 0 && (
+                          <p className="text-xs text-blue-600 mt-2">
+                            <span className="font-medium">Nearby:</span> {selectedMapLocation.landmarks.slice(0, 3).join(', ')}
+                          </p>
+                        )}
+                        <p className="text-xs text-blue-500 mt-1">
+                          📍 GPS: {selectedMapLocation.lat.toFixed(6)}, {selectedMapLocation.lng.toFixed(6)}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Description */}
@@ -331,6 +405,14 @@ export function ReportBuilder({ isOpen, onClose, onSubmit }: ReportBuilderProps)
           </div>
         </form>
       </div>
+
+      {/* Google Maps Style Map Modal */}
+      <GoogleMapsStyleMap
+        isOpen={showGoogleMap}
+        onClose={() => setShowGoogleMap(false)}
+        onLocationSelect={handleMapLocationSelect}
+        selectedLocation={selectedMapLocation}
+      />
     </div>
   );
 }

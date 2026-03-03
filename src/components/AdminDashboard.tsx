@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { MessageCircle, Users, AlertCircle, CheckCircle, Clock, LogOut, Bell } from 'lucide-react';
 import { IndianEmblem } from './IndianEmblem';
 import { AdminChat } from './AdminChat';
@@ -33,6 +33,8 @@ export function AdminDashboard({ department, onLogout }: AdminDashboardProps) {
   const [activeTab, setActiveTab] = useState<'overview' | 'complaints' | 'chat'>('overview');
   const [lastComplaintCount, setLastComplaintCount] = useState(0);
   const [showToast, setShowToast] = useState<string | null>(null);
+  const hasInitiallySelectedRef = useRef(false);
+  const userHasManuallySelectedRef = useRef(false);
 
 
 
@@ -65,6 +67,14 @@ export function AdminDashboard({ department, onLogout }: AdminDashboardProps) {
       other: 'General Administration'
     };
     return names[dept] || 'General Administration';
+  };
+
+  // Custom function to handle manual complaint selection
+  const handleManualComplaintSelection = (complaintId: string) => {
+    console.log('🖱️ ADMIN MANUALLY SELECTED COMPLAINT:', complaintId);
+    setSelectedComplaint(complaintId);
+    userHasManuallySelectedRef.current = true;
+    hasInitiallySelectedRef.current = true;
   };
 
   useEffect(() => {
@@ -148,12 +158,48 @@ export function AdminDashboard({ department, onLogout }: AdminDashboardProps) {
       setComplaints(departmentComplaints);
       setLastComplaintCount(departmentComplaints.length);
 
-      // Auto-select first complaint if none selected and complaints exist
-      if (departmentComplaints.length > 0 && !selectedComplaint) {
-        console.log('Auto-selecting first complaint:', departmentComplaints[0].id);
-        setSelectedComplaint(departmentComplaints[0].id);
-        // Don't auto-switch to chat tab - let user choose
+      // Auto-select logic with detailed debugging
+      console.log('=== ADMIN SELECTION LOGIC DEBUG ===');
+      console.log('Department complaints count:', departmentComplaints.length);
+      console.log('Current selectedComplaint:', selectedComplaint);
+      console.log('hasInitiallySelected:', hasInitiallySelectedRef.current);
+      console.log('userHasManuallySelected:', userHasManuallySelectedRef.current);
+
+      if (departmentComplaints.length > 0) {
+        const currentlySelectedExists = selectedComplaint &&
+          departmentComplaints.some(c => c.id === selectedComplaint);
+
+        console.log('Currently selected exists:', currentlySelectedExists);
+        console.log('Available complaint IDs:', departmentComplaints.map(c => c.id));
+
+        // NEVER auto-select if user has manually selected a complaint and it still exists
+        if (userHasManuallySelectedRef.current && currentlySelectedExists) {
+          console.log('🚫 SKIPPING AUTO-SELECTION - User has manually selected and complaint exists');
+          return; // Exit early, don't change selection
+        }
+
+        if (!selectedComplaint && !hasInitiallySelectedRef.current) {
+          // No complaint selected and haven't done initial selection, select the first one
+          console.log('🔄 SELECTING FIRST COMPLAINT (initial selection)');
+          setSelectedComplaint(departmentComplaints[0].id);
+          hasInitiallySelectedRef.current = true;
+        } else if (selectedComplaint && !currentlySelectedExists) {
+          // Currently selected complaint no longer exists in this department, select first available
+          console.log('🔄 SELECTING FIRST COMPLAINT (selected complaint no longer exists)');
+          setSelectedComplaint(departmentComplaints[0].id);
+          userHasManuallySelectedRef.current = false; // Reset manual selection flag
+        } else {
+          // Keep current selection - DO NOT CHANGE
+          console.log('✅ KEEPING CURRENT SELECTION:', selectedComplaint);
+        }
+      } else if (selectedComplaint) {
+        // No complaints available, clear selection
+        console.log('🔄 CLEARING SELECTION (no complaints available)');
+        setSelectedComplaint(null);
+        hasInitiallySelectedRef.current = false;
+        userHasManuallySelectedRef.current = false;
       }
+      console.log('=== END ADMIN SELECTION LOGIC ===');
     };
 
     loadComplaints();
@@ -534,7 +580,7 @@ export function AdminDashboard({ department, onLogout }: AdminDashboardProps) {
                         <button
                           onClick={() => {
                             console.log('Opening chat for complaint:', complaint.id);
-                            setSelectedComplaint(complaint.id);
+                            handleManualComplaintSelection(complaint.id);
                             setActiveTab('chat');
                           }}
                           className="ml-4 px-4 py-2 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-lg hover:from-blue-700 hover:to-blue-800 transition-all font-medium"
@@ -586,7 +632,7 @@ export function AdminDashboard({ department, onLogout }: AdminDashboardProps) {
                           </select>
                           <button
                             onClick={() => {
-                              setSelectedComplaint(complaint.id);
+                              handleManualComplaintSelection(complaint.id);
                               setActiveTab('chat');
                             }}
                             className="px-3 py-1 bg-orange-100 text-orange-700 rounded-lg hover:bg-orange-200 transition-colors text-sm"
@@ -606,7 +652,7 @@ export function AdminDashboard({ department, onLogout }: AdminDashboardProps) {
             <AdminChat
               complaints={complaints}
               selectedComplaint={selectedComplaint}
-              onSelectComplaint={setSelectedComplaint}
+              onSelectComplaint={handleManualComplaintSelection}
               onSendMessage={addMessageToComplaint}
               departmentName={currentDept.name}
             />

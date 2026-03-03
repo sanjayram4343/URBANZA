@@ -36,6 +36,7 @@ function App() {
   const [adminDepartment, setAdminDepartment] = useState<string>('');
   const [citizenData, setCitizenData] = useState<{ aadhaar: string; name: string; phone: string } | null>(null);
   const [showCitizenChat, setShowCitizenChat] = useState(false);
+  const [showLandingPage, setShowLandingPage] = useState(true);
 
   // Load messages and location from localStorage on mount
   useEffect(() => {
@@ -50,7 +51,7 @@ function App() {
       // Add welcome message
       const welcomeMessage = {
         id: '1',
-        content: 'Hello! I\'m Urbanza, your AI assistant for civic awareness. I can help you understand your rights, duties, legal procedures, and civic processes. What would you like to know today?',
+        content: 'Welcome to URBANZA - Coimbatore Smart City Portal! 🏙️ I\'m your AI assistant for civic services in Coimbatore. I can help you file complaints, track issues, understand civic processes, and connect with the right departments. How can I assist you today?',
         sender: 'bot',
         timestamp: new Date(),
         type: 'text'
@@ -64,13 +65,13 @@ function App() {
       setLocation(JSON.parse(savedLocation));
     }
 
-    // Check for saved login state
+    // Check for saved login state but don't auto-login
     const savedCitizen = localStorage.getItem('urbanza-citizen');
     if (savedCitizen) {
       const citizenInfo = JSON.parse(savedCitizen);
       setCitizenData(citizenInfo);
-      setIsLoggedIn(true);
-      setUserType('user');
+      // Don't auto-login, let user choose
+      setShowLandingPage(true);
     }
 
     setIsLoading(false);
@@ -82,6 +83,51 @@ function App() {
       localStorage.setItem('urbanza-messages', JSON.stringify(messages));
     }
   }, [messages]);
+
+  const handleSpecificComplaintQuery = async (content: string): Promise<string | null> => {
+    if (!citizenData) return null;
+
+    const trimmedContent = content.trim().toLowerCase();
+
+    // Check if user is asking for complaint status by number or ID
+    const numberMatch = trimmedContent.match(/^(\d+)$/);
+    const idMatch = trimmedContent.match(/^(goi-cb-\d+)$/i);
+
+    if (!numberMatch && !idMatch) return null;
+
+    // Get user's unresolved complaints
+    const allComplaints = JSON.parse(localStorage.getItem('urbanza-complaints') || '[]');
+    const userComplaints = allComplaints.filter((complaint: any) =>
+      complaint.citizenId === citizenData.aadhaar &&
+      complaint.status !== 'Resolved'
+    );
+
+    let targetComplaint = null;
+
+    if (numberMatch) {
+      const complaintNumber = parseInt(numberMatch[1]) - 1; // Convert to 0-based index
+      if (complaintNumber >= 0 && complaintNumber < userComplaints.length) {
+        targetComplaint = userComplaints[complaintNumber];
+      } else {
+        return `❌ **Invalid Complaint Number**\n\nPlease enter a number between 1 and ${userComplaints.length}. You have ${userComplaints.length} active complaints.`;
+      }
+    }
+
+    if (idMatch) {
+      const complaintId = idMatch[1].toUpperCase();
+      targetComplaint = userComplaints.find((complaint: any) => complaint.id === complaintId);
+      if (!targetComplaint) {
+        return `❌ **Complaint Not Found**\n\nComplaint ID "${complaintId}" was not found in your active complaints. Please check the ID and try again.`;
+      }
+    }
+
+    if (targetComplaint) {
+      const timeSinceSubmission = Math.floor((Date.now() - new Date(targetComplaint.dateTime).getTime()) / (1000 * 60 * 60 * 24));
+      return `📋 **Detailed Complaint Status**\n\n**Complaint ID:** ${targetComplaint.id}\n**Type:** ${targetComplaint.type}\n**Location:** ${targetComplaint.location}\n**Current Status:** ${targetComplaint.status}\n**Priority:** ${targetComplaint.urgency.toUpperCase()}\n**Filed Date:** ${new Date(targetComplaint.dateTime).toLocaleDateString()}\n**Days Since Submission:** ${timeSinceSubmission} days\n\n**Description:**\n${targetComplaint.description}\n\n**Department:** ${getDepartmentName(targetComplaint.type)}\n\n${getStatusDescription(targetComplaint.status)}\n\n💬 **Need Updates?** Click the "Chat" button above to speak directly with the department admin handling your complaint.\n\n📱 **Track All Complaints:** Click the "Track" button above to see all your complaints in one place.`;
+    }
+
+    return null;
+  };
 
   const handleSendMessage = async (content) => {
     const userMessage = {
@@ -96,6 +142,21 @@ function App() {
     setIsTyping(true);
 
     try {
+      // Check if user is asking for specific complaint status
+      const complaintStatusResponse = await handleSpecificComplaintQuery(content);
+      if (complaintStatusResponse) {
+        const botResponse = {
+          id: (Date.now() + 1).toString(),
+          content: complaintStatusResponse,
+          sender: 'bot',
+          timestamp: new Date(),
+          type: 'text'
+        };
+        setMessages(prev => [...prev, botResponse]);
+        setIsTyping(false);
+        return;
+      }
+
       // Only get AI response, no suggestions
       const aiResponse = await getGeminiResponse(content);
       const botResponse = {
@@ -114,7 +175,7 @@ function App() {
       console.error('Error generating response:', error);
       const errorMessage = {
         id: (Date.now() + 1).toString(),
-        content: error.message.includes('Rate limited') 
+        content: error.message.includes('Rate limited')
           ? 'I\'m currently receiving too many requests. Please wait a few minutes and try again.'
           : 'I apologize, but I\'m experiencing technical difficulties. Please try again.',
         sender: 'bot',
@@ -127,10 +188,101 @@ function App() {
     }
   };
 
+  const handleComplaintStatusCheck = () => {
+    if (!citizenData) {
+      const errorMessage = {
+        id: Date.now().toString(),
+        content: '❌ **Please login first to check complaint status.**\n\nYou need to be logged in to view your complaint status. Please login with your Aadhaar details to continue.',
+        sender: 'bot',
+        timestamp: new Date(),
+        type: 'text'
+      };
+      setMessages(prev => [...prev, errorMessage]);
+      return;
+    }
+
+    // Get user's unresolved complaints
+    const allComplaints = JSON.parse(localStorage.getItem('urbanza-complaints') || '[]');
+    const userComplaints = allComplaints.filter((complaint: any) =>
+      complaint.citizenId === citizenData.aadhaar &&
+      complaint.status !== 'Resolved'
+    );
+
+    console.log('Checking complaint status for user:', citizenData.aadhaar);
+    console.log('Found unresolved complaints:', userComplaints.length);
+
+    if (userComplaints.length === 0) {
+      const noComplaintsMessage = {
+        id: Date.now().toString(),
+        content: '✅ **No Active Complaints Found**\n\nYou currently have no unresolved complaints. All your previous complaints have been resolved or you haven\'t filed any complaints yet.\n\n📋 **Want to file a new complaint?**\nClick the "Report Issue" button above to submit a new civic complaint.',
+        sender: 'bot',
+        timestamp: new Date(),
+        type: 'text'
+      };
+      setMessages(prev => [...prev, noComplaintsMessage]);
+      return;
+    }
+
+    if (userComplaints.length === 1) {
+      // Single complaint - show status directly
+      const complaint = userComplaints[0];
+      const statusMessage = {
+        id: Date.now().toString(),
+        content: `📋 **Complaint Status Update**\n\n**Complaint ID:** ${complaint.id}\n**Type:** ${complaint.type}\n**Location:** ${complaint.location}\n**Current Status:** ${complaint.status}\n**Filed Date:** ${new Date(complaint.dateTime).toLocaleDateString()}\n\n**Description:** ${complaint.description}\n\n${getStatusDescription(complaint.status)}\n\n💬 **Need to contact the department?** Click the "Chat" button above to speak directly with the assigned department admin.`,
+        sender: 'bot',
+        timestamp: new Date(),
+        type: 'text'
+      };
+      setMessages(prev => [...prev, statusMessage]);
+      return;
+    }
+
+    // Multiple complaints - ask user to choose
+    const multipleComplaintsMessage = {
+      id: Date.now().toString(),
+      content: `📋 **Multiple Active Complaints Found**\n\nYou have ${userComplaints.length} unresolved complaints. Please specify which complaint you'd like to check:\n\n${userComplaints.map((complaint: any, index: number) =>
+        `**${index + 1}.** ${complaint.type}\n   • ID: ${complaint.id}\n   • Status: ${complaint.status}\n   • Filed: ${new Date(complaint.dateTime).toLocaleDateString()}\n`
+      ).join('\n')}\n**How to check specific complaint:**\n• Type the complaint number (1, 2, 3, etc.)\n• Or type the complaint ID\n• Or click "Track" button above for detailed view`,
+      sender: 'bot',
+      timestamp: new Date(),
+      type: 'text'
+    };
+    setMessages(prev => [...prev, multipleComplaintsMessage]);
+  };
+
+  const getStatusDescription = (status: string): string => {
+    const statusDescriptions = {
+      'Under Review': '🔍 **Under Review:** Your complaint has been received and is being reviewed by the relevant department. They will assess the issue and determine the appropriate action.',
+      'In Progress': '🔄 **In Progress:** The department has started working on your complaint. Field teams may be assigned and work is actively being carried out.',
+      'Resolved': '✅ **Resolved:** Your complaint has been successfully addressed and resolved by the department.'
+    };
+    return statusDescriptions[status] || '📋 Your complaint is being processed by the relevant department.';
+  };
+
   const handleTopicSelect = (topic) => {
+    setSidebarOpen(false);
+
+    // Special handling for complaint status checking
+    if (topic.id === 'complaint-status') {
+      handleComplaintStatusCheck();
+      return;
+    }
+
+    // Special handling for filing new complaint
+    if (topic.id === 'new-complaint') {
+      setReportBuilderOpen(true);
+      return;
+    }
+
+    // Special handling for contact department
+    if (topic.id === 'contact-department') {
+      setShowCitizenChat(true);
+      return;
+    }
+
+    // Default behavior for other topics
     const topicMessage = `Tell me about ${topic.title.toLowerCase()}`;
     handleSendMessage(topicMessage);
-    setSidebarOpen(false);
   };
 
   const handleNewChat = () => {
@@ -145,7 +297,7 @@ function App() {
     setTimeout(() => {
       const welcomeMessage = {
         id: Date.now().toString(),
-        content: 'Hello! I\'m Urbanza, your AI assistant for civic awareness. I can help you understand your rights, duties, legal procedures, and civic processes. What would you like to know today?',
+        content: 'Welcome back to URBANZA - Coimbatore Smart City Portal! 🏙️ I\'m here to help you with civic services, complaint filing, and connecting with Coimbatore Corporation departments. What can I help you with today?',
         sender: 'bot',
         timestamp: new Date(),
         type: 'text'
@@ -165,6 +317,7 @@ function App() {
     setIsLoggedIn(true);
     setUserType('user');
     setCitizenData(userData);
+    setShowLandingPage(false);
     // Store citizen data in localStorage for persistence
     localStorage.setItem('urbanza-citizen', JSON.stringify(userData));
   };
@@ -173,6 +326,7 @@ function App() {
     setIsLoggedIn(true);
     setUserType('admin');
     setAdminDepartment(department);
+    setShowLandingPage(false);
   };
 
   const handleLogout = () => {
@@ -181,6 +335,7 @@ function App() {
     setAdminDepartment('');
     setCitizenData(null);
     setShowCitizenChat(false);
+    setShowLandingPage(true);
     localStorage.removeItem('urbanza-citizen');
   };
 
@@ -374,13 +529,14 @@ Your complaint has been automatically forwarded to the relevant government depar
     return typeMapping[complaintType] || 'General Administration';
   };
 
-  // Show login page if not logged in
-  if (!isLoggedIn) {
+  // Show login page if not logged in or showing landing page
+  if (!isLoggedIn || showLandingPage) {
     console.log('Showing login page');
     return (
       <LoginPage
         onUserLogin={handleUserLogin}
         onAdminLogin={handleAdminLogin}
+        savedCitizenData={citizenData}
       />
     );
   }

@@ -2,69 +2,69 @@ import { CivicTopic } from '../types';
 
 export const civicTopics: CivicTopic[] = [
   {
-    id: 'rights',
-    title: 'Fundamental Rights',
-    description: 'Understanding your constitutional rights as a citizen',
-    icon: 'Shield',
+    id: 'complaint-status',
+    title: 'Check Complaint Status',
+    description: 'Track the progress of your submitted complaints',
+    icon: 'Search',
     examples: [
-      'What are my fundamental rights?',
-      'Can police search without warrant?',
-      'Right to information process'
+      'What is the status of my complaint?',
+      'When will my complaint be resolved?',
+      'Has my complaint been assigned to a department?'
     ]
   },
   {
-    id: 'legal',
-    title: 'Legal Procedures',
-    description: 'How to navigate legal processes and documentation',
-    icon: 'Scale',
-    examples: [
-      'How to file an FIR?',
-      'What is the bail process?',
-      'How to get legal aid?'
-    ]
-  },
-  {
-    id: 'civic',
-    title: 'Civic Complaints',
-    description: 'Report and resolve civic issues in your area',
+    id: 'new-complaint',
+    title: 'File New Complaint',
+    description: 'Report civic issues in Coimbatore',
     icon: 'AlertTriangle',
     examples: [
-      'Water supply issues',
-      'Road repair complaints',
-      'Noise pollution reports'
+      'Water supply problems in my area',
+      'Garbage not collected for days',
+      'Street lights not working'
     ]
   },
   {
-    id: 'emergency',
-    title: 'Emergency Protocols',
-    description: 'What to do in emergency situations',
+    id: 'complaint-types',
+    title: 'Types of Complaints',
+    description: 'Learn about different civic issues you can report',
+    icon: 'List',
+    examples: [
+      'What types of complaints can I file?',
+      'Which department handles water issues?',
+      'How to report road damage?'
+    ]
+  },
+  {
+    id: 'resolution-time',
+    title: 'Resolution Timeline',
+    description: 'Expected timeframes for different complaint types',
+    icon: 'Clock',
+    examples: [
+      'How long does it take to fix water issues?',
+      'What is the timeline for road repairs?',
+      'When will garbage collection resume?'
+    ]
+  },
+  {
+    id: 'contact-department',
+    title: 'Contact Departments',
+    description: 'Direct communication with government departments',
+    icon: 'MessageCircle',
+    examples: [
+      'How to contact Water Department?',
+      'Speak with Waste Management team',
+      'Connect with Road Maintenance department'
+    ]
+  },
+  {
+    id: 'emergency-services',
+    title: 'Emergency Services',
+    description: 'Urgent civic issues and emergency contacts',
     icon: 'Phone',
     examples: [
-      'Emergency helpline numbers',
-      'Natural disaster protocols',
-      'Medical emergency procedures'
-    ]
-  },
-  {
-    id: 'documents',
-    title: 'Government Documents',
-    description: 'How to obtain and use official documents',
-    icon: 'FileText',
-    examples: [
-      'Aadhaar card issues',
-      'Passport application',
-      'Voter ID registration'
-    ]
-  },
-  {
-    id: 'taxation',
-    title: 'Taxes & Finance',
-    description: 'Understanding tax obligations and financial rights',
-    icon: 'Receipt',
-    examples: [
-      'Income tax filing',
-      'Property tax payment',
-      'GST compliance for small business'
+      'Water supply completely stopped',
+      'Major road blockage or damage',
+      'Emergency helpline numbers'
     ]
   }
 ];

@@ -5,9 +5,10 @@ import { IndianEmblem } from './IndianEmblem';
 interface LoginPageProps {
   onUserLogin: (userData: { aadhaar: string; name: string; phone: string }) => void;
   onAdminLogin: (department: string) => void;
+  savedCitizenData?: { aadhaar: string; name: string; phone: string } | null;
 }
 
-export function LoginPage({ onUserLogin, onAdminLogin }: LoginPageProps) {
+export function LoginPage({ onUserLogin, onAdminLogin, savedCitizenData }: LoginPageProps) {
   const [loginType, setLoginType] = useState<'user' | 'admin' | null>(null);
   const [adminCredentials, setAdminCredentials] = useState({ id: '', password: '' });
   const [citizenData, setCitizenData] = useState({ aadhaar: '', name: '', phone: '' });
@@ -50,16 +51,16 @@ export function LoginPage({ onUserLogin, onAdminLogin }: LoginPageProps) {
   };
 
   const departments = [
-    { id: 'water', name: 'Water Supply Department', icon: '💧' },
-    { id: 'garbage', name: 'Waste Management Department', icon: '🗑️' },
-    { id: 'roads', name: 'Public Works Department', icon: '🛣️' },
-    { id: 'electricity', name: 'Electricity Board', icon: '⚡' },
-    { id: 'drainage', name: 'Drainage Department', icon: '🚰' },
-    { id: 'streetlights', name: 'Street Light Department', icon: '💡' },
-    { id: 'traffic', name: 'Traffic Department', icon: '🚦' },
-    { id: 'noise', name: 'Pollution Control Board', icon: '🔊' },
-    { id: 'construction', name: 'Building Department', icon: '🏗️' },
-    { id: 'other', name: 'General Administration', icon: '🏛️' }
+    { id: 'water', name: 'Coimbatore Water Supply & Sewerage Board', icon: '💧' },
+    { id: 'garbage', name: 'Coimbatore Corporation - Waste Management', icon: '🗑️' },
+    { id: 'roads', name: 'Coimbatore Corporation - Roads & Infrastructure', icon: '🛣️' },
+    { id: 'electricity', name: 'Tamil Nadu Electricity Board - Coimbatore', icon: '⚡' },
+    { id: 'drainage', name: 'Coimbatore Corporation - Storm Water Drainage', icon: '🚰' },
+    { id: 'streetlights', name: 'Coimbatore Corporation - Street Lighting', icon: '💡' },
+    { id: 'traffic', name: 'Coimbatore City Traffic Police', icon: '🚦' },
+    { id: 'noise', name: 'Tamil Nadu Pollution Control Board - Coimbatore', icon: '🔊' },
+    { id: 'construction', name: 'Coimbatore Corporation - Building Approval', icon: '🏗️' },
+    { id: 'other', name: 'Coimbatore Corporation - General Administration', icon: '🏛️' }
   ];
 
   const handleCitizenLogin = () => {
@@ -174,9 +175,9 @@ export function LoginPage({ onUserLogin, onAdminLogin }: LoginPageProps) {
               <IndianEmblem className="text-white" size={32} variant="official" />
             </div>
           </div>
-          <h1 className="text-2xl font-bold text-white">Urbanza Portal</h1>
-          <p className="text-orange-100 text-sm mt-1">Government of India</p>
-          <p className="text-orange-100 text-xs mt-1">सत्यमेव जयते</p>
+          <h1 className="text-2xl font-bold text-white">URBANZA Portal</h1>
+          <p className="text-orange-100 text-sm mt-1">Coimbatore Smart City</p>
+          <p className="text-orange-100 text-xs mt-1">Tamil Nadu • सत्यमेव जयते</p>
         </div>
 
         <div className="p-6">
@@ -186,7 +187,23 @@ export function LoginPage({ onUserLogin, onAdminLogin }: LoginPageProps) {
               <h2 className="text-xl font-semibold text-gray-900 text-center mb-6">
                 Choose Login Type
               </h2>
-              
+
+              {/* Continue as saved user option */}
+              {savedCitizenData && (
+                <button
+                  onClick={() => onUserLogin(savedCitizenData)}
+                  className="w-full flex items-center space-x-4 p-4 border-2 border-green-200 bg-green-50 rounded-xl hover:border-green-300 hover:bg-green-100 transition-all group"
+                >
+                  <div className="w-12 h-12 bg-green-100 rounded-xl flex items-center justify-center group-hover:bg-green-200 transition-colors">
+                    <User className="w-6 h-6 text-green-600" />
+                  </div>
+                  <div className="text-left">
+                    <h3 className="font-semibold text-gray-900">Continue as {savedCitizenData.name}</h3>
+                    <p className="text-sm text-gray-500">Previously logged in • {savedCitizenData.phone}</p>
+                  </div>
+                </button>
+              )}
+
               <button
                 onClick={() => setStep('citizen-choice')}
                 className="w-full flex items-center space-x-4 p-4 border-2 border-gray-200 rounded-xl hover:border-orange-300 hover:bg-orange-50 transition-all group"
@@ -196,7 +213,9 @@ export function LoginPage({ onUserLogin, onAdminLogin }: LoginPageProps) {
                 </div>
                 <div className="text-left">
                   <h3 className="font-semibold text-gray-900">Citizen Portal</h3>
-                  <p className="text-sm text-gray-500">Login or Sign up with Aadhaar</p>
+                  <p className="text-sm text-gray-500">
+                    {savedCitizenData ? 'Login as different user or Sign up' : 'Login or Sign up with Aadhaar'}
+                  </p>
                 </div>
               </button>
 
@@ -212,6 +231,19 @@ export function LoginPage({ onUserLogin, onAdminLogin }: LoginPageProps) {
                   <p className="text-sm text-gray-500">Government department access</p>
                 </div>
               </button>
+
+              {/* Clear saved data option */}
+              {savedCitizenData && (
+                <button
+                  onClick={() => {
+                    localStorage.removeItem('urbanza-citizen');
+                    window.location.reload();
+                  }}
+                  className="w-full text-center text-sm text-gray-500 hover:text-gray-700 transition-colors mt-4"
+                >
+                  Not {savedCitizenData.name}? Clear saved data
+                </button>
+              )}
             </div>
           )}
 

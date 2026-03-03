@@ -126,16 +126,142 @@ async function makeOpenRouterCall(messages: any[], maxRetries = 3): Promise<stri
 }
 
 /**
- * Generates a response from the AI model via OpenRouter, with rate limiting.
+ * Provides local responses for common complaint-related queries
+ */
+function getLocalResponse(userMessage: string): string | null {
+  const message = userMessage.toLowerCase();
+
+  // Complaint types and procedures
+  if (message.includes('types of complaints') || message.includes('what complaints can i file')) {
+    return `📋 **Types of Complaints You Can File in Coimbatore:**
+
+🚰 **Water Supply Issues**
+• No water supply • Low water pressure • Contaminated water • Pipe leakage
+
+🗑️ **Garbage Collection**
+• Garbage not collected • Overflowing bins • Improper waste disposal
+
+🛣️ **Road Repair Needed**
+• Potholes • Damaged roads • Street maintenance • Traffic issues
+
+💡 **Street Light Problems**
+• Non-functional lights • Damaged poles • New light installation
+
+🌊 **Drainage Issues**
+• Blocked drains • Flooding • Sewage problems • Manhole issues
+
+🚦 **Traffic Signal Problems**
+• Malfunctioning signals • Missing signs • Traffic congestion
+
+🔊 **Noise Pollution**
+• Loud music • Construction noise • Industrial noise
+
+🏗️ **Illegal Construction**
+• Unauthorized buildings • Encroachment • Building violations
+
+**How to File:** Click the "Report Issue" button above to file any of these complaints.`;
+  }
+
+  // Department information
+  if (message.includes('which department') || message.includes('department handles')) {
+    return `🏢 **Government Departments in Coimbatore:**
+
+🚰 **Water Supply Department**
+• Water supply issues • Pipe repairs • Water quality problems
+
+🗑️ **Waste Management Department**
+• Garbage collection • Waste disposal • Recycling programs
+
+🛣️ **Public Works Department**
+• Road repairs • Infrastructure maintenance • Public facilities
+
+💡 **Street Light Department**
+• Street lighting • Electrical maintenance • New installations
+
+🌊 **Drainage Department**
+• Sewage systems • Flood control • Drain maintenance
+
+🚦 **Traffic Department**
+• Traffic signals • Road safety • Traffic management
+
+🌱 **Pollution Control Board**
+• Noise pollution • Air quality • Environmental issues
+
+**Direct Contact:** Click the "Chat" button above to speak directly with department admins.`;
+  }
+
+  // Resolution timelines
+  if (message.includes('resolution time') || message.includes('how long') || message.includes('timeline')) {
+    return `⏰ **Expected Resolution Timelines:**
+
+🚰 **Water Supply Issues:** 2-5 working days
+• Emergency repairs: Same day
+• New connections: 7-15 days
+
+🗑️ **Garbage Collection:** 1-3 working days
+• Missed collection: Next scheduled day
+• Bin replacement: 3-7 days
+
+🛣️ **Road Repairs:** 7-21 working days
+• Minor repairs: 3-7 days
+• Major reconstruction: 30-60 days
+
+💡 **Street Lights:** 2-7 working days
+• Bulb replacement: 1-2 days
+• New installation: 15-30 days
+
+🌊 **Drainage Issues:** 3-10 working days
+• Emergency blockages: Same day
+• System upgrades: 30+ days
+
+**Note:** Timelines may vary based on complexity and weather conditions. Track your complaint status for real-time updates.`;
+  }
+
+  // Emergency services
+  if (message.includes('emergency') || message.includes('urgent') || message.includes('helpline')) {
+    return `🚨 **Emergency Services & Helplines:**
+
+**Police Emergency:** 100
+**Fire Emergency:** 101
+**Ambulance:** 108
+**Disaster Management:** 112
+
+**Coimbatore Corporation:**
+• Main Helpline: 0422-2223456
+• Water Emergency: 0422-2234567
+• Electricity: 0422-2245678
+
+**24/7 Services:**
+• Water supply emergencies
+• Major road blockages
+• Electrical hazards
+• Sewage overflows
+
+**For Life-Threatening Emergencies:** Always call 100, 101, or 108 first.
+
+**For Civic Emergencies:** Use the "Report Issue" button above and mark as "High" priority.`;
+  }
+
+  return null;
+}
+
+/**
+ * Generates a response from the AI model via OpenRouter, with rate limiting and local fallback.
  */
 export async function getGeminiResponse(userMessage: string): Promise<string> {
+  // Try local response first for common queries
+  const localResponse = getLocalResponse(userMessage);
+  if (localResponse) {
+    return localResponse;
+  }
+
   if (!OPENROUTER_API_KEY) {
-    return "API key is missing. Please set VITE_OPENROUTER_API_KEY in your .env file.";
+    return "I can help you with complaint-related queries! Try asking about complaint types, department information, or resolution timelines. For complex queries, please ensure the API key is configured.";
   }
 
   try {
-    const fullPrompt = `You are Urbanza, an AI legal assistant specializing in Indian law and civic procedures. Provide concise and accurate information. User query: ${userMessage}`;
-    
+    const fullPrompt = `You are Urbanza, an AI civic assistant for Coimbatore Smart City Portal. You help citizens with complaint filing, tracking, and civic procedures. Provide helpful, concise responses about civic services, government departments, and complaint procedures. User query: ${userMessage}`;
+
     const messages = [
       {
         "role": "user",
@@ -147,11 +273,11 @@ export async function getGeminiResponse(userMessage: string): Promise<string> {
 
   } catch (error: any) {
     console.error('Error calling OpenRouter API:', error);
-    
+
     if (error.message.includes('Rate limited')) {
-      return 'I\'m currently receiving too many requests. Please wait a moment and try again.';
+      return 'I\'m currently receiving too many requests. Please wait a moment and try again. In the meantime, you can:\n\n• Click "Report Issue" to file a complaint\n• Click "Track" to check complaint status\n• Click "Chat" to contact departments directly';
     }
-    
-    return 'I apologize, but I\'m experiencing technical difficulties. Please try again in a moment.';
+
+    return 'I\'m experiencing technical difficulties with the AI service. However, you can still:\n\n• File complaints using "Report Issue" button\n• Track complaints using "Track" button\n• Chat directly with departments using "Chat" button\n• Ask me about complaint types, departments, or timelines';
   }
 }
