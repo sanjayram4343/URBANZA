@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { User, Shield, Eye, EyeOff } from 'lucide-react';
 import { IndianEmblem } from './IndianEmblem';
+import { registerCitizen, loginCitizen, loginAdmin as loginAdminAPI } from '../services/api';
 
 interface LoginPageProps {
-  onUserLogin: (userData: { aadhaar: string; name: string; phone: string }) => void;
-  onAdminLogin: (department: string) => void;
+  onUserLogin: (userData: { aadhaar: string; name: string; phone: string; token?: string }) => void;
+  onAdminLogin: (department: string, token?: string) => void;
   savedCitizenData?: { aadhaar: string; name: string; phone: string } | null;
 }
 
@@ -63,79 +64,67 @@ export function LoginPage({ onUserLogin, onAdminLogin, savedCitizenData }: Login
     { id: 'other', name: 'Coimbatore Corporation - General Administration', icon: '🏛️' }
   ];
 
-  const handleCitizenLogin = () => {
-    // Check if user exists in localStorage
-    const existingUsers = JSON.parse(localStorage.getItem('urbanza-citizens') || '[]');
-    const user = existingUsers.find((u: any) => u.aadhaar === citizenData.aadhaar);
-
-    if (!user) {
-      setError('Aadhaar number not found. Please sign up first.');
-      return;
-    }
-
-    // Validate credentials
-    if (user.name !== citizenData.name || user.phone !== citizenData.phone) {
-      setError('Name or phone number does not match our records.');
-      return;
-    }
-
-    // Save credentials if remember me is checked
-    if (rememberMe) {
-      localStorage.setItem('urbanza-saved-login', JSON.stringify(citizenData));
-    } else {
-      localStorage.removeItem('urbanza-saved-login');
-    }
-
-    onUserLogin(citizenData);
-  };
-
-  const handleCitizenSignup = () => {
-    // Validate Aadhaar (12 digits)
-    if (!/^\d{12}$/.test(citizenData.aadhaar)) {
-      setError('Please enter a valid 12-digit Aadhaar number');
-      return;
-    }
-
-    if (!citizenData.name.trim()) {
-      setError('Please enter your full name');
-      return;
-    }
-
-    if (!/^\d{10}$/.test(citizenData.phone)) {
-      setError('Please enter a valid 10-digit phone number');
-      return;
-    }
-
-    // Check if user already exists
-    const existingUsers = JSON.parse(localStorage.getItem('urbanza-citizens') || '[]');
-    const userExists = existingUsers.find((u: any) => u.aadhaar === citizenData.aadhaar);
-
-    if (userExists) {
-      setError('This Aadhaar number is already registered. Please login instead.');
-      return;
-    }
-
-    // Save new user
-    const newUser = {
-      aadhaar: citizenData.aadhaar,
-      name: citizenData.name,
-      phone: citizenData.phone,
-      registrationDate: new Date().toISOString()
-    };
-
-    existingUsers.push(newUser);
-    localStorage.setItem('urbanza-citizens', JSON.stringify(existingUsers));
-
-    onUserLogin(citizenData);
-  };
-
-  const handleAdminLogin = () => {
-    if (adminCredentials.id === ADMIN_CREDENTIALS.id && 
-        adminCredentials.password === ADMIN_CREDENTIALS.password) {
-      setStep('department-select');
+  const handleCitizenLogin = async () => {
+    try {
       setError('');
-    } else {
-      setError('Invalid admin credentials');
+      const data = await loginCitizen({ phone: citizenData.phone, password: citizenData.aadhaar });
+      localStorage.setItem('urbanza-token', data.token);
+      if (rememberMe) localStorage.setItem('urbanza-saved-login', JSON.stringify(citizenData));
+      else localStorage.removeItem('urbanza-saved-login');
+      onUserLogin({ ...citizenData, token: data.token });
+    } catch (err: any) {
+      // Fallback to localStorage for demo users
+      const existingUsers = JSON.parse(localStorage.getItem('urbanza-citizens') || '[]');
+      const user = existingUsers.find((u: any) => u.aadhaar === citizenData.aadhaar);
+      if (user && user.name === citizenData.name && user.phone === citizenData.phone) {
+        if (rememberMe) localStorage.setItem('urbanza-saved-login', JSON.stringify(citizenData));
+        onUserLogin(citizenData);
+      } else {
+        setError(err.message || 'Login failed');
+      }
+    }
+  };
+
+  const handleCitizenSignup = async () => {
+    if (!/^\d{12}$/.test(citizenData.aadhaar)) { setError('Please enter a valid 12-digit Aadhaar number'); return; }
+    if (!citizenData.name.trim()) { setError('Please enter your full name'); return; }
+    if (!/^\d{10}$/.test(citizenData.phone)) { setError('Please enter a valid 10-digit phone number'); return; }
+    try {
+      setError('');
+      const data = await registerCitizen({
+        name: citizenData.name,
+        phone: citizenData.phone,
+        password: citizenData.aadhaar, // use aadhaar as password
+        email: `${citizenData.phone}@urbanza.in`,
+      });
+      localStorage.setItem('urbanza-token', data.token);
+      onUserLogin({ ...citizenData, token: data.token });
+    } catch (err: any) {
+      // Fallback: save locally if server is down
+      const existingUsers = JSON.parse(localStorage.getItem('urbanza-citizens') || '[]');
+      if (existingUsers.find((u: any) => u.aadhaar === citizenData.aadhaar)) {
+        setError('Already registered. Please login.'); return;
+      }
+      existingUsers.push({ ...citizenData, registrationDate: new Date().toISOString() });
+      localStorage.setItem('urbanza-citizens', JSON.stringify(existingUsers));
+      onUserLogin(citizenData);
+    }
+  };
+
+  const handleAdminLogin = async () => {
+    try {
+      setError('');
+      const data = await loginAdminAPI({ email: adminCredentials.id, password: adminCredentials.password });
+      localStorage.setItem('urbanza-token', data.token);
+      localStorage.setItem('urbanza-admin-dept', data.admin?.department || '');
+      setStep('department-select');
+    } catch {
+      // Fallback to hardcoded demo credentials
+      if (adminCredentials.id === ADMIN_CREDENTIALS.id && adminCredentials.password === ADMIN_CREDENTIALS.password) {
+        setStep('department-select'); setError('');
+      } else {
+        setError('Invalid admin credentials');
+      }
     }
   };
 

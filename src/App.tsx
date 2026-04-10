@@ -14,6 +14,7 @@ import { CitizenChat } from './components/CitizenChat';
 import { IndianEmblem } from './components/IndianEmblem';
 // Import only the response function, not suggestions
 import { getGeminiResponse } from './services/gemini';
+import { createComplaint, sendChatMessage } from './services/api';
 
 function App() {
   console.log('App component loading...');
@@ -339,160 +340,69 @@ function App() {
     localStorage.removeItem('urbanza-citizen');
   };
 
-  const handleReportSubmit = (report) => {
-    try {
-      console.log('=== REPORT SUBMISSION STARTED ===');
-      console.log('Report data:', report);
-      console.log('Citizen data:', citizenData);
-
-      // Validate required fields
-      if (!report.type || !report.location || !report.description) {
-        console.error('Missing required fields:', {
-          type: report.type,
-          location: report.location,
-          description: report.description
-        });
-        alert('Please fill in all required fields (Type, Location, Description)');
-        return;
-      }
-
-      if (!citizenData) {
-        console.error('No citizen data available');
-        alert('Please login first to submit a complaint');
-        return;
-      }
-
-      const complaintId = `GOI-CB-${Date.now()}`;
-      const currentDate = new Date();
-      const formattedDate = currentDate.toLocaleDateString('en-IN', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric'
-      });
-      const formattedTime = currentDate.toLocaleTimeString('en-IN', {
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: true
-      });
-
-    // Save complaint to localStorage for tracking
-    const complaintData = {
-      id: complaintId,
-      type: report.type,
-      location: report.location,
-      description: report.description,
-      urgency: report.urgency,
-      attachments: report.attachments?.length || 0,
-      dateTime: currentDate.toISOString(),
-      status: 'Under Review',
-      userLocation: location,
-      citizenId: citizenData?.aadhaar || 'anonymous',
-      citizenName: citizenData?.name || 'Anonymous User',
-      citizenPhone: citizenData?.phone || 'Not provided'
-    };
-
-    // Save complaint to localStorage
-    const existingComplaints = JSON.parse(localStorage.getItem('urbanza-complaints') || '[]');
-    existingComplaints.push(complaintData);
-    localStorage.setItem('urbanza-complaints', JSON.stringify(existingComplaints));
-
-    // Create initial chat session for this complaint
-    const chatSessions = JSON.parse(localStorage.getItem('urbanza-chat-sessions') || '[]');
-    const newChatSession = {
-      id: `chat_${complaintId}`,
-      complaintId: complaintId,
-      citizenId: citizenData?.aadhaar || 'anonymous',
-      citizenName: citizenData?.name || 'Anonymous User',
-      citizenPhone: citizenData?.phone || 'Not provided',
-      department: getDepartmentFromType(report.type),
-      complaintType: report.type,
-      complaintDescription: report.description,
-      location: report.location,
-      status: 'Under Review',
-      messages: [
-        {
-          id: `complaint_${complaintId}`,
-          content: `📋 **New Complaint Received**\n\n**Complaint ID:** ${complaintId}\n**Citizen:** ${citizenData?.name || 'Anonymous'} (${citizenData?.phone || 'No phone'})\n**Type:** ${report.type}\n**Location:** ${report.location}\n**Priority:** ${report.urgency.toUpperCase()}\n**Date:** ${formattedDate} at ${formattedTime}\n\n**Description:**\n${report.description}\n\n---\n\nThis complaint has been automatically forwarded to your department for review and action.`,
-          sender: 'system',
-          timestamp: currentDate.toISOString(),
-          senderName: 'System'
-        },
-        {
-          id: `welcome_${complaintId}`,
-          content: `Hello ${citizenData?.name || 'Citizen'}! I'm the ${getDepartmentName(report.type)} admin. I've received your complaint and will review it shortly. Please feel free to provide any additional information or ask questions.`,
-          sender: 'admin',
-          timestamp: currentDate.toISOString(),
-          senderName: `${getDepartmentName(report.type)} Admin`
-        }
-      ],
-      lastActivity: currentDate.toISOString()
-    };
-
-    chatSessions.push(newChatSession);
-    localStorage.setItem('urbanza-chat-sessions', JSON.stringify(chatSessions));
-
-    const attachmentText = report.attachments && report.attachments.length > 0
-      ? ` with ${report.attachments.length} attachment(s)`
-      : '';
-
-    const reportMessage = `🏛️ **COMPLAINT FILED SUCCESSFULLY**
-
-✅ **Your complaint has been registered with the Government of India.**
-
-📋 **COMPLAINT DETAILS:**
-• **Complaint ID:** ${complaintId}
-• **Issue Type:** ${report.type}
-• **Location:** ${report.location}
-• **Priority:** ${report.urgency.toUpperCase()}
-• **Filed on:** ${formattedDate} at ${formattedTime}
-• **Status:** Forwarded to Department${attachmentText}
-
-🏢 **DEPARTMENT ASSIGNED:**
-Your complaint has been automatically forwarded to the relevant government department based on the issue type.
-
-💬 **DIRECT COMMUNICATION:**
-• Click the "Chat" button above to communicate directly with the department admin
-• The department admin can see your complaint details and will respond shortly
-• No need to explain your issue again - they have all the information
-
-📱 **NEXT STEPS:**
-1. Use the "Chat" button to talk directly with the department admin
-2. Track your complaint status in real-time
-3. Receive updates and ask questions directly
-
-⚠️ **IMPORTANT:**
-• Save your Complaint ID: **${complaintId}**
-• For emergencies, call: 100/108/112
-• Department admin will contact you via chat soon
-
-🇮🇳 **सत्यमेव जयते**
-
----
-*Government of India - Civic Portal*`;
-
-      console.log('✅ Complaint saved successfully:', complaintId);
-      console.log('✅ Chat session created successfully');
-
-      // Create bot response for the main chat
-      const botResponse = {
-        id: Date.now().toString(),
-        content: `✅ **Complaint Filed Successfully!**\n\n**Complaint ID:** ${complaintId}\n**Type:** ${report.type}\n**Location:** ${report.location}\n**Status:** Forwarded to ${getDepartmentName(report.type)}\n**Date:** ${formattedDate} at ${formattedTime}\n\n📋 Your complaint has been registered and forwarded to the relevant department. The department admin will review your complaint and may contact you if additional information is needed.\n\n💬 You can also use the "Chat" button above to communicate directly with the department admin.`,
-        sender: 'bot',
-        timestamp: new Date(),
-        type: 'text'
-      };
-
-      // Add bot response to main chat
-      setMessages(prev => [...prev, botResponse]);
-      setReportBuilderOpen(false);
-
-      console.log('=== REPORT SUBMISSION COMPLETED ===');
-
-    } catch (error) {
-      console.error('❌ Error submitting complaint:', error);
-      console.error('Error details:', error.message);
-      alert(`❌ Error submitting complaint: ${error.message}\n\nPlease try again or contact support.`);
+  const handleReportSubmit = async (report) => {
+    if (!report.type || !report.location || !report.description) {
+      alert('Please fill in all required fields (Type, Location, Description)');
+      return;
     }
+    if (!citizenData) {
+      alert('Please login first to submit a complaint');
+      return;
+    }
+
+    const currentDate = new Date();
+    const formattedDate = currentDate.toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    const formattedTime = currentDate.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+
+    try {
+      // Try saving to MongoDB via API
+      const saved = await createComplaint({
+        type: report.type,
+        location: report.location,
+        description: report.description,
+        urgency: report.urgency,
+        attachments: report.attachments?.length || 0,
+        citizenName: citizenData.name,
+        citizenPhone: citizenData.phone,
+        userLocation: location,
+      });
+
+      const complaintId = saved._id || saved.id;
+
+      // Also cache in localStorage for offline tracking
+      const existingComplaints = JSON.parse(localStorage.getItem('urbanza-complaints') || '[]');
+      existingComplaints.push({ ...saved, id: complaintId, dateTime: saved.createdAt || currentDate.toISOString(), status: saved.status || 'Pending' });
+      localStorage.setItem('urbanza-complaints', JSON.stringify(existingComplaints));
+
+      setMessages(prev => [...prev, {
+        id: Date.now().toString(),
+        content: `✅ **Complaint Filed Successfully!**\n\n**Complaint ID:** ${complaintId}\n**Type:** ${report.type}\n**Location:** ${report.location}\n**Status:** Forwarded to ${getDepartmentName(report.type)}\n**Date:** ${formattedDate} at ${formattedTime}\n\n📋 Saved to database. Use the "Chat" button to contact the department admin.`,
+        sender: 'bot', timestamp: new Date(), type: 'text'
+      }]);
+
+    } catch {
+      // Fallback: save to localStorage if server is down
+      const complaintId = `GOI-CB-${Date.now()}`;
+      const complaintData = {
+        id: complaintId, type: report.type, location: report.location,
+        description: report.description, urgency: report.urgency,
+        attachments: report.attachments?.length || 0,
+        dateTime: currentDate.toISOString(), status: 'Under Review',
+        userLocation: location,
+        citizenId: citizenData.aadhaar, citizenName: citizenData.name, citizenPhone: citizenData.phone
+      };
+      const existingComplaints = JSON.parse(localStorage.getItem('urbanza-complaints') || '[]');
+      existingComplaints.push(complaintData);
+      localStorage.setItem('urbanza-complaints', JSON.stringify(existingComplaints));
+
+      setMessages(prev => [...prev, {
+        id: Date.now().toString(),
+        content: `✅ **Complaint Filed (Offline Mode)**\n\n**Complaint ID:** ${complaintId}\n**Type:** ${report.type}\n**Location:** ${report.location}\n**Date:** ${formattedDate} at ${formattedTime}\n\n⚠️ Server unavailable — saved locally. Will sync when server is online.`,
+        sender: 'bot', timestamp: new Date(), type: 'text'
+      }]);
+    }
+
+    setReportBuilderOpen(false);
   };
 
   const getDepartmentFromType = (complaintType: string): string => {

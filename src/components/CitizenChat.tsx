@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Send, User, Shield, MessageCircle, Phone, MapPin, ArrowLeft, Clock, CheckCircle } from 'lucide-react';
+import { getChatSession, sendChatMessage, getComplaints } from '../services/api';
 
 interface Message {
   id: string;
@@ -109,121 +110,60 @@ export function CitizenChat({ citizenData, onBack }: CitizenChatProps) {
     setShowScrollButton(false);
   };
 
-  const loadChatSessions = () => {
+  const loadChatSessions = async () => {
     try {
-      console.log('Loading chat sessions for citizen:', citizenData.aadhaar);
-
-      // Get all data from localStorage
-      const allComplaints = JSON.parse(localStorage.getItem('urbanza-complaints') || '[]');
-      const allChatSessions = JSON.parse(localStorage.getItem('urbanza-chat-sessions') || '[]');
-
-      // Filter for this citizen
-      const citizenComplaints = allComplaints.filter((complaint: any) =>
-        complaint.citizenId === citizenData.aadhaar
-      );
-      const citizenSessions = allChatSessions.filter((session: any) =>
-        session.citizenId === citizenData.aadhaar
-      );
-
-      console.log('Citizen complaints:', citizenComplaints.length);
-      console.log('Found chat sessions for citizen:', citizenSessions.length);
-      console.log('Citizen sessions data:', citizenSessions);
-
-      // If no chat sessions but there are complaints, create them
-      if (citizenSessions.length === 0 && citizenComplaints.length > 0) {
-        console.log('Creating missing chat sessions for complaints...');
-
-        citizenComplaints.forEach((complaint: any) => {
-          const newChatSession = {
-            id: `chat_${complaint.id}`,
-            complaintId: complaint.id,
-            citizenId: complaint.citizenId,
-            citizenName: complaint.citizenName,
-            citizenPhone: complaint.citizenPhone,
-            department: getDepartmentFromType(complaint.type),
-            complaintType: complaint.type,
-            complaintDescription: complaint.description,
-            location: complaint.location,
-            status: complaint.status || 'Under Review',
-            messages: [
-              {
-                id: `welcome_${complaint.id}`,
-                content: `Hello ${complaint.citizenName}! I'm the ${getDepartmentName(getDepartmentFromType(complaint.type))} admin. I've received your complaint and will review it shortly. Please feel free to provide any additional information or ask questions.`,
-                sender: 'admin',
-                timestamp: new Date(complaint.dateTime).toISOString(),
-                senderName: `${getDepartmentName(getDepartmentFromType(complaint.type))} Admin`
-              }
-            ],
-            lastActivity: new Date(complaint.dateTime).toISOString()
-          };
-
-          allChatSessions.push(newChatSession);
-          citizenSessions.push(newChatSession);
-        });
-
-        // Save updated chat sessions
-        localStorage.setItem('urbanza-chat-sessions', JSON.stringify(allChatSessions));
-        console.log('Created chat sessions for', citizenComplaints.length, 'complaints');
+      // Try API first
+      let complaints: any[] = [];
+      try {
+        complaints = await getComplaints();
+      } catch {
+        complaints = JSON.parse(localStorage.getItem('urbanza-complaints') || '[]')
+          .filter((c: any) => c.citizenId === citizenData.aadhaar);
       }
 
-      // Convert to proper format with Date objects
-      const sessions: ChatSession[] = citizenSessions.map((session: any) => ({
-        ...session,
-        messages: session.messages.map((msg: any) => ({
-          ...msg,
-          timestamp: new Date(msg.timestamp)
-        })),
-        lastActivity: new Date(session.lastActivity)
-      }));
+      const sessions: ChatSession[] = [];
+      for (const complaint of complaints) {
+        const complaintId = complaint._id || complaint.id;
+        try {
+          const session = await getChatSession(complaintId);
+          sessions.push({
+            ...session,
+            id: session._id || `chat_${complaintId}`,
+            messages: (session.messages || []).map((m: any) => ({ ...m, timestamp: new Date(m.createdAt || m.timestamp) })),
+            lastActivity: new Date(session.lastActivity)
+          });
+        } catch {
+          // Fallback: build session from localStorage
+          const allSessions = JSON.parse(localStorage.getItem('urbanza-chat-sessions') || '[]');
+          const local = allSessions.find((s: any) => s.complaintId === complaintId || s.id === `chat_${complaintId}`);
+          if (local) {
+            sessions.push({
+              ...local,
+              messages: local.messages.map((m: any) => ({ ...m, timestamp: new Date(m.timestamp) })),
+              lastActivity: new Date(local.lastActivity)
+            });
+          }
+        }
+      }
 
-      // Sort by last activity (most recent first)
       sessions.sort((a, b) => new Date(b.lastActivity).getTime() - new Date(a.lastActivity).getTime());
-
-      console.log('Final sessions to display:', sessions.length);
       setChatSessions(sessions);
 
-      // Auto-select logic with detailed debugging
-      console.log('=== SELECTION LOGIC DEBUG ===');
-      console.log('Sessions count:', sessions.length);
-      console.log('Current selectedChat:', selectedChat);
-      console.log('hasInitiallySelected:', hasInitiallySelectedRef.current);
-      console.log('userHasManuallySelected:', userHasManuallySelectedRef.current);
-
       if (sessions.length > 0) {
-        const currentlySelectedExists = selectedChat &&
-          sessions.find(s => s.id === selectedChat);
-
-        console.log('Currently selected exists:', currentlySelectedExists);
-        console.log('Available session IDs:', sessions.map(s => s.id));
-
-        // NEVER auto-select if user has manually selected a chat and it still exists
-        if (userHasManuallySelectedRef.current && currentlySelectedExists) {
-          console.log('🚫 SKIPPING AUTO-SELECTION - User has manually selected and chat exists');
-          return; // Exit early, don't change selection
-        }
-
+        const stillExists = selectedChat && sessions.find(s => s.id === selectedChat);
+        if (userHasManuallySelectedRef.current && stillExists) return;
         if (!selectedChat && !hasInitiallySelectedRef.current) {
-          // No chat selected and haven't done initial selection, select the first one
-          console.log('🔄 SELECTING FIRST CHAT (initial selection)');
           setSelectedChat(sessions[0].id);
           hasInitiallySelectedRef.current = true;
-        } else if (selectedChat && !currentlySelectedExists) {
-          // Currently selected chat no longer exists, select first available
-          console.log('🔄 SELECTING FIRST CHAT (selected chat no longer exists)');
+        } else if (selectedChat && !stillExists) {
           setSelectedChat(sessions[0].id);
-          userHasManuallySelectedRef.current = false; // Reset manual selection flag
-        } else {
-          // Keep current selection - DO NOT CHANGE
-          console.log('✅ KEEPING CURRENT SELECTION:', selectedChat);
+          userHasManuallySelectedRef.current = false;
         }
       } else if (selectedChat) {
-        // No chat sessions available, clear selection
-        console.log('🔄 CLEARING SELECTION (no sessions available)');
         setSelectedChat(null);
         hasInitiallySelectedRef.current = false;
         userHasManuallySelectedRef.current = false;
       }
-      console.log('=== END SELECTION LOGIC ===');
     } catch (error) {
       console.error('Error loading chat sessions:', error);
       setChatSessions([]);
@@ -262,53 +202,32 @@ export function CitizenChat({ citizenData, onBack }: CitizenChatProps) {
     return names[dept] || 'General Administration';
   };
 
-  const sendMessage = () => {
+  const sendMessage = async () => {
     if (!message.trim() || !selectedChat) return;
+    const content = message.trim();
+    setMessage('');
 
+    const optimistic: Message = {
+      id: `citizen_${Date.now()}`, content, sender: 'citizen',
+      timestamp: new Date(), senderName: citizenData.name
+    };
+    setChatSessions(prev => prev.map(s =>
+      s.id === selectedChat ? { ...s, messages: [...s.messages, optimistic], lastActivity: new Date() } : s
+    ));
+
+    const session = chatSessions.find(s => s.id === selectedChat);
+    const complaintId = session?.complaintId;
     try {
-      const newMessage: Message = {
-        id: `citizen_${Date.now()}`,
-        content: message.trim(),
-        sender: 'citizen',
-        timestamp: new Date(),
-        senderName: citizenData.name
-      };
-
-      // Update local chat sessions state
-      const updatedSessions = chatSessions.map(session =>
-        session.id === selectedChat
-          ? {
-              ...session,
-              messages: [...session.messages, newMessage],
-              lastActivity: new Date()
-            }
-          : session
-      );
-
-      setChatSessions(updatedSessions);
-
-      // Save to localStorage directly
-      const allChatSessions = JSON.parse(localStorage.getItem('urbanza-chat-sessions') || '[]');
-      const globalUpdatedSessions = allChatSessions.map((session: any) => {
-        if (session.id === selectedChat) {
-          return {
-            ...session,
-            messages: [...session.messages, {
-              ...newMessage,
-              timestamp: newMessage.timestamp.toISOString()
-            }],
-            lastActivity: new Date().toISOString()
-          };
-        }
-        return session;
-      });
-
-      localStorage.setItem('urbanza-chat-sessions', JSON.stringify(globalUpdatedSessions));
-      setMessage('');
-
-    } catch (error) {
-      console.error('Error sending message:', error);
-      alert('Failed to send message. Please try again.');
+      await sendChatMessage(complaintId!, { content, senderName: citizenData.name });
+    } catch {
+      // Persist locally if API fails
+      const all = JSON.parse(localStorage.getItem('urbanza-chat-sessions') || '[]');
+      localStorage.setItem('urbanza-chat-sessions', JSON.stringify(
+        all.map((s: any) => s.id === selectedChat
+          ? { ...s, messages: [...s.messages, { ...optimistic, timestamp: optimistic.timestamp.toISOString() }], lastActivity: new Date().toISOString() }
+          : s
+        )
+      ));
     }
   };
 
